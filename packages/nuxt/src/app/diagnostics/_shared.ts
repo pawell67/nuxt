@@ -50,8 +50,13 @@ export const reporters = [
 // stripped from the bundle, so only the stable code remains; print it so a
 // production error stays traceable. Replaces the manual `console.error(
 // diagnostic.name)` calls that each reporting site used to repeat.
+//
+// A browser console attaches a trace to whatever it prints, but a server log holds
+// only what is printed, and a diagnostic that application code catches is never
+// printed again. So on the server the frames follow the code, in the same message.
 const prodReporter: DiagnosticReporter = (diagnostic) => {
-  console.error(`[${diagnostic.name}]`)
+  const frames = import.meta.server ? diagnostic.stack?.slice(diagnostic.stack.indexOf('\n    at ')) : undefined
+  console.error(frames?.startsWith('\n') ? `[${diagnostic.name}]${frames}` : `[${diagnostic.name}]`)
 }
 
 export const prodReporters = [prodReporter] as const

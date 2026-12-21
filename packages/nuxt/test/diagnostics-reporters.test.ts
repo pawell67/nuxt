@@ -56,3 +56,45 @@ describe('runtime diagnostics reporters', () => {
     expect(reporters).toHaveLength(2)
   })
 })
+
+describe('production diagnostics reporter', () => {
+  let error: MockInstance<(...args: any[]) => void>
+
+  beforeEach(() => {
+    error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    error.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('prints only the code in the browser', async () => {
+    stubRuntimeFlags({})
+
+    const { appDiagnostics } = await import('../src/app/diagnostics/core.ts')
+    appDiagnostics.NUXT_E1001()
+
+    expect(error.mock.calls).toEqual([['[NUXT_E1001]']])
+  })
+
+  it('prints where a diagnostic was raised on the server, even if it is never thrown', async () => {
+    stubRuntimeFlags({ server: true })
+
+    const { appDiagnostics } = await import('../src/app/diagnostics/core.ts')
+    function raisedHere () {
+      try {
+        throw appDiagnostics.NUXT_E1001()
+      } catch {
+        // swallowed by application code
+      }
+    }
+    raisedHere()
+
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(error.mock.calls[0]).toHaveLength(1)
+    const [code, firstFrame] = (error.mock.calls[0]![0] as string).split('\n')
+    expect(code).toBe('[NUXT_E1001]')
+    expect(firstFrame).toMatch(/^\s+at raisedHere /)
+  })
+})
